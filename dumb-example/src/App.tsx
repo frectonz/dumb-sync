@@ -1,20 +1,13 @@
-import { createCollection, eq, localStorageCollectionOptions, useLiveQuery } from '@tanstack/react-db'
+import { createCollection, eq, useLiveQuery } from '@tanstack/react-db'
 import { nanoid } from 'nanoid';
-import z from 'zod'
 import "./App.css";
-
-const todoSchema = z.object({
-  id: z.string(),
-  text: z.string().min(1, "Text is required"),
-  completed: z.boolean(),
-  createdAt: z.date()
-})
+import { webSocketCollectionOptions } from './dumb-sync';
 
 const todoCollection = createCollection(
-  localStorageCollectionOptions({
-    id: 'todos',
-    storageKey: 'todos',
-    schema: todoSchema,
+  webSocketCollectionOptions<{ id: string, text: string, completed: number }>({
+    url: "ws://localhost:3030",
+    table: "todos",
+    key: "id",
     getKey: (item) => item.id,
   })
 )
@@ -22,18 +15,16 @@ const todoCollection = createCollection(
 function App() {
   const { data: pendingTodos } = useLiveQuery((q) =>
     q.from({ todo: todoCollection })
-     .where(({ todo }) => eq(todo.completed, false))
-     .orderBy(({ todo }) => todo.createdAt, 'desc')
+     .where(({ todo }) => eq(todo.completed, 0))
   );
 
   const { data: completeTodos } = useLiveQuery((q) =>
     q.from({ todo: todoCollection })
-     .where(({ todo }) => eq(todo.completed, true))
-     .orderBy(({ todo }) => todo.createdAt, 'desc')
+     .where(({ todo }) => eq(todo.completed, 1))
   );
 
   const addTodo = (text: string) => {
-    todoCollection.insert({ id: nanoid(), text, completed: false, createdAt: new Date() });
+    todoCollection.insert({ id: nanoid(), text, completed: 0 });
   }
 
   const updateText = (id: string, text: string) => {
@@ -44,7 +35,7 @@ function App() {
 
   const toggleTodo = (id: string) => {
     todoCollection.update(id, (todo) => {
-      todo.completed = !todo.completed;
+      todo.completed = todo.completed === 0 ? 1 : 0;
     })
   };
 
